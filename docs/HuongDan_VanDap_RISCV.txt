@@ -1,0 +1,99 @@
+================================================================================
+       TÀI LIỆU HƯỚNG DẪN VẤN ĐÁP BÀI TẬP LỚN CHƯƠNG TRÌNH DỊCH (BẢN MỚI)
+   ĐỀ TÀI: SINH MÃ RISC-V TRỰC TIẾP BẰNG THANH GHI + BỘ CẤP PHÁT THANH GHI
+================================================================================
+Sinh viên thực hiện : Bế Quốc Thành
+Mã số sinh viên     : 20235830
+Môn học             : Thực hành Chương trình Dịch
+Trình giả lập đích  : RARS (RISC-V Assembler and Runtime Simulator)
+Tập lệnh mục tiêu   : RV32IM (32-bit RISC-V Integer + Multiplication/Division)
+
+--------------------------------------------------------------------------------
+1. ĐIỂM CỐT LÕI CỦA KIẾN TRÚC MỚI (THEO ĐÚNG YÊU CẦU CỦA THẦY)
+--------------------------------------------------------------------------------
+- Bỏ hoàn toàn mô phỏng máy ngăn xếp (`LA`, `LV`, `LI`, `LC` push/pop, `__stack`).
+- Giữ nguyên toàn bộ Frontend gốc (`scanner.c`, `parser.c`, `symtab.c`, `semantics.c`)
+  — KHÔNG sửa một dòng nào trong `parser.c`!
+- Viết lại toàn bộ tầng Backend (`regalloc.c/h`, `instructions.c/h`, `codegen.c/h`,
+  `codegen-ops.c`) để dịch thẳng cấu trúc KPL sang hợp ngữ RV32IM chuẩn bằng thanh ghi:
+  + Ví dụ `A := 4; B := A + 5;` sinh thẳng:
+      li s1, 4
+      addi s2, s1, 5
+  + Không còn đẩy hằng, đẩy địa chỉ hay đẩy toán hạng lên ngăn xếp phần mềm!
+
+--------------------------------------------------------------------------------
+2. BỘ THEO DÕI & CẤP PHÁT THANH GHI (`regalloc.c`, `regalloc.h`)
+--------------------------------------------------------------------------------
+Mỗi thanh ghi trong 32 thanh ghi RV32IM đều có một bản ghi `RegInfo`:
+- Trạng thái (`RegKind`):
+  + `RK_RESERVED` : `zero`, `ra`, `sp`, `gp`, `tp`, `s0` (frame ptr), `t6` (scratch/Static Link).
+  + `RK_VAR`      : `s1..s11` đang giữ cố định một biến cục bộ hoặc tham số (ở hàm lá).
+  + `RK_TEMP`     : `t0..t5` (và `a1..a6` khi tràn) đang giữ kết quả biểu thức trung gian.
+  + `RK_CACHE_VAR`: `t0..t5` đang giữ bản sao biến bộ nhớ trong cùng khối cơ bản.
+  + `RK_CONST`    : `t0..t5` đang giữ hằng số đã nạp để tái sử dụng.
+  + `RK_FREE`     : Thanh ghi đang rảnh, sẵn sàng được phân bổ!
+- Chi tiết đi kèm trên mỗi thanh ghi đang dùng:
+  + Con trỏ đối tượng KPL (`symObj`: tên biến/tham số)
+  + Mức lồng & offset (`level`, `offset`)
+  + Hằng số đang giữ (`constVal`), khóa tạm (`pinned`), đồng hồ LRU (`lastUsed`)
+  + Mô tả chuỗi (`desc`) phục vụ in báo cáo trực quan với cờ `-reg`.
+- Cờ `-reg` in ra bảng tổng hợp rõ ràng:
+  + Thanh ghi nào đang USED và đang giữ giá trị gì (`s1: var A`, `s2: var B`...)
+  + Danh sách và số lượng thanh ghi đang FREE (`FREE (22): t0 t1 t2 a0 ...`).
+
+--------------------------------------------------------------------------------
+3. NGUYÊN LÝ DỊCH KHÔNG CẦN SỬA `parser.c` (COMPILE-TIME VALUE STACK)
+--------------------------------------------------------------------------------
+`parser.c` vẫn gọi `genVariableAddress`, `genLC`, `genAD`, `genST`, `genEQ`, `genFJ`...
+Thay vì phát lệnh máy ảo ra bộ nhớ, `codegen.c` giữ một ngăn xếp mô tả toán hạng
+**tại thời điểm biên dịch** (`ValDesc valStack[]`):
+- `genLA` / `genVariableAddress`: Chỉ ghi nhận `VAL_ADDR(level, offset)` — KHÔNG phát lệnh RISC-V.
+- `genLC(4)`: Chỉ ghi nhận `VAL_CONST(4)` — KHÔNG phát lệnh RISC-V.
+- `genLV` / `genVariableValue`: Ghi nhận `VAL_VAR(level, offset)` — KHÔNG phát lệnh RISC-V.
+- Khi gặp `genAD()` với `A` (ở `s1`) và `5` (`VAL_CONST`):
+  + Tự gập hằng số (*constant folding*) nếu cả 2 là hằng (`VAL_CONST`).
+  + Hoặc phát thẳng `addi t0, s1, 5` (không cần `li 5` + `add`!).
+- Khi gặp `genST()` với `A := 4`:
+  + Thấy `A` có thanh ghi nhà `s1` -> phát duy nhất 1 lệnh `li s1, 4`!
+  + Nếu vừa tính biểu thức vào `t0` ngay trước `genST()`, hàm `tryRetargetLastInsn()`
+    đổi thẳng thanh ghi đích của lệnh trước thành `s2` (ví dụ `addi s2, s1, 5`),
+    loại bỏ hoàn toàn lệnh `mv s2, t0` thừa!
+- Khi gặp `genEQ()` / `genLT()` + `genFJ()`:
+  + Gộp phép so sánh và nhảy thành **1 lệnh nhánh RISC-V duy nhất**:
+    ví dụ `IF N = 0` -> `bne s1, zero, L_else`; `FOR I <= 7` -> `bgt s1, t0, L_end`!
+
+--------------------------------------------------------------------------------
+4. TỔ CHỨC STACK FRAME CHUẨN ABI RISC-V & STATIC LINK
+--------------------------------------------------------------------------------
+- Thanh ghi `sp` phần cứng của RARS mọc đi xuống (`addi sp, sp, -frameBytes`).
+- Đặt `s0 = sp` (Frame Pointer) cho từng khung kích hoạt:
+  + `0(s0)`  : Return Value (ô trả về của hàm — dùng khi hàm có subprogram hoặc đệ quy).
+  + `4(s0)`  : Dynamic Link (lưu `s0` của caller).
+  + `8(s0)`  : Return Address (lưu `ra` của caller).
+  + `12(s0)` : Static Link (lưu địa chỉ frame bao ngoài, truyền qua `t6` khi `jal`).
+  + `16(s0)...`: Tham số / biến bộ nhớ / mảng (khi là hàm không lá hoặc mảng).
+  + Trên đỉnh frame: vùng lưu/khôi phục các thanh ghi `s1..sK` mà hàm này thực sự dùng.
+- Quy ước gọi hàm (`CALL`):
+  + Truyền 8 đối số đầu tiên qua các thanh ghi `a0..a7` chuẩn RISC-V psABI.
+  + Giá trị trả về của hàm đặt vào `a0` trước `ret`.
+  + Các thanh ghi tạm `t0..t5` còn sống qua một lời gọi đệ quy (ví dụ `F(N-1)` trước
+    khi gọi `F(N-2)`) được tự động lưu xuống `sp` trước `jal` và khôi phục ngay sau `jal`.
+  + Tham số biến `VAR` truyền con trỏ địa chỉ byte thực tế qua `a0..a7`; nếu biến ở
+    hàm lá đang giữ trong `sK`, giá trị được flush xuống slot trước `jal` và reload lại sau `jal`.
+
+--------------------------------------------------------------------------------
+5. KẾT QUẢ KIỂM THỬ TRÊN RARS (`java -jar rars.jar nc`)
+--------------------------------------------------------------------------------
+Toàn bộ 9 chương trình test chuẩn (`example1.kpl` -> `example9.kpl`) + `test_regalloc.kpl`
+đều biên dịch sạch sẽ với `gcc -Wall` (0 warning) và chạy trên RARS cho kết quả
+chính xác 100%:
+- `test_regalloc.kpl`: `A := 4; B := A + 5; C := A * 2 + B` -> sinh `li s1, 4`,
+  `addi s2, s1, 5`, `slli t0, s1, 1`, `add s3, t0, s2`, in ra `17`.
+- `example1, example5, example6`: Thoát sạch với `ecall 10`.
+- `example2`: `1, 2, 6, 24, 120, 720, 5040`.
+- `example3`: `a b c d` + toàn bộ các bước Tháp Hà Nội.
+- `example4_fixed`: `10, 20, 30, 60`.
+- `example7`: `1, 2, 3, 4, 5, 6, 7`.
+- `example8` (mảng 3D): `36` (7 biến vô hướng `n,m,p,i,j,k,s` đều nằm trên `s1..s7`!).
+- `example9` (lồng nhau, Static Link, `VAR`): `25, 25`.
+================================================================================

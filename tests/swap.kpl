@@ -1,0 +1,12 @@
+PROGRAM SWAPTEST;
+VAR X : INTEGER;
+    Y : INTEGER;
+BEGIN
+  X := 15;
+  Y := 88;
+  X, Y := Y, X;
+
+  CALL WRITEI(X);
+  CALL WRITELN;
+  CALL WRITEI(Y);
+END.

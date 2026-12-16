@@ -1,0 +1,11 @@
+PROGRAM REGDEMO;
+VAR A : INTEGER;
+    B : INTEGER;
+    C : INTEGER;
+BEGIN
+  A := 4;
+  B := A + 5;
+  C := A * 2 + B;
+  CALL WRITEI(C);
+  CALL WRITELN;
+END.

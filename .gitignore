@@ -1,0 +1,8 @@
+*.o
+*.exe
+kplc
+*~
+tests/*.s
+interpreter/kplrun
+interpreter/*.exe
+interpreter/*.o
