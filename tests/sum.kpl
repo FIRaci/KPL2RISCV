@@ -1,0 +1,24 @@
+PROGRAM TESTSUM;
+VAR S : INTEGER;
+    A : INTEGER;
+    B : INTEGER;
+    C : INTEGER;
+BEGIN
+  A := 10;
+  B := 20;
+  C := 30;
+
+  (* Single sum expression *)
+  S := SUM A, B, C;
+  CALL WRITEI(S);
+  CALL WRITELN;
+
+  (* Sum with numbers *)
+  S := SUM 1, 2, 3, 4, 5;
+  CALL WRITEI(S);
+  CALL WRITELN;
+
+  (* Sum with arithmetic expressions inside function argument *)
+  CALL WRITEI(SUM A + 5, B * 2, C - 10);
+  CALL WRITELN;
+END.

@@ -5,6 +5,7 @@
  */
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "reader.h"
 #include "scanner.h"
@@ -709,7 +710,21 @@ void compileCondition(void) {
 
 Type* compileExpression(void) {
   Type* type;
-  
+
+  if (lookAhead->tokenType == TK_IDENT && strcmp(lookAhead->string, "SUM") == 0 &&
+      lookupObject("SUM") == NULL) {
+    eat(TK_IDENT);
+    type = compileExpression();
+    checkIntType(type);
+    while (lookAhead->tokenType == SB_COMMA) {
+      eat(SB_COMMA);
+      type = compileExpression();
+      checkIntType(type);
+      genAD();
+    }
+    return intType;
+  }
+
   switch (lookAhead->tokenType) {
   case SB_PLUS:
     eat(SB_PLUS);
@@ -919,6 +934,19 @@ Type* compileFactor(void) {
     eat(SB_RPAR);
     break;
   default:
+    if (lookAhead->tokenType == TK_IDENT && strcmp(lookAhead->string, "SUM") == 0 &&
+        lookupObject("SUM") == NULL) {
+      eat(TK_IDENT);
+      type = compileExpression();
+      checkIntType(type);
+      while (lookAhead->tokenType == SB_COMMA) {
+        eat(SB_COMMA);
+        type = compileExpression();
+        checkIntType(type);
+        genAD();
+      }
+      return intType;
+    }
     error(ERR_INVALID_FACTOR, lookAhead->lineNo, lookAhead->colNo);
   }
   
