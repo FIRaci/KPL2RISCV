@@ -236,47 +236,6 @@ void genST(void) {
   }
 }
 
-void genMultiST(int count) {
-  ValDesc lhs[32];
-  ValDesc rhs[32];
-  int i;
-
-  if (count <= 0) return;
-  if (count == 1) {
-    genST();
-    return;
-  }
-  if (count > 32) count = 32;
-
-  /* Pop RHS values and LHS targets in reverse order */
-  for (i = count - 1; i >= 0; i--) {
-    rhs[i] = valPop();
-  }
-  for (i = count - 1; i >= 0; i--) {
-    lhs[i] = valPop();
-  }
-
-  /* Snapshot all non-constant RHS values into independent temp regs before any store */
-  for (i = 0; i < count; i++) {
-    if (rhs[i].kind != VAL_CONST && rhs[i].kind != VAL_REG) {
-      RiscvReg tmp = regAllocTemp("multi-rhs");
-      regPin(tmp);
-      materializeIntoTargetReg(&rhs[i], tmp, "multi-rhs");
-      valReleaseRegs(&rhs[i]);
-      rhs[i].kind = VAL_REG;
-      rhs[i].reg = tmp;
-      rhs[i].isRefPtr = 0;
-    }
-  }
-
-  /* Perform all stores simultaneously */
-  for (i = 0; i < count; i++) {
-    valPush(lhs[i]);
-    valPush(rhs[i]);
-    genST();
-  }
-}
-
 void genCV(void) {
   ValDesc* top = valPeek();
   ValDesc copy;

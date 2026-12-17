@@ -5,7 +5,6 @@
  */
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
 #include "reader.h"
 #include "scanner.h"
@@ -439,46 +438,16 @@ Type* compileLValue(void) {
 }
 
 void compileAssignSt(void) {
-  Type* varTypes[16];
-  Type* expTypes[16];
-  int lhsCount = 0;
-  int rhsCount = 0;
-  int i;
+  Type* varType;
+  Type* expType;
 
-  varTypes[lhsCount++] = compileLValue();
-
-  if (lookAhead->tokenType != SB_COMMA) {
-    eat(SB_ASSIGN);
-    expTypes[0] = compileExpression();
-    checkTypeEquality(varTypes[0], expTypes[0]);
-    genST();
-    return;
-  }
-
-  while (lookAhead->tokenType == SB_COMMA) {
-    eat(SB_COMMA);
-    if (lhsCount >= 16)
-      error(ERR_INVALID_STATEMENT, lookAhead->lineNo, lookAhead->colNo);
-    varTypes[lhsCount++] = compileLValue();
-  }
-
+  varType = compileLValue();
+  
   eat(SB_ASSIGN);
+  expType = compileExpression();
+  checkTypeEquality(varType, expType);
 
-  expTypes[rhsCount++] = compileExpression();
-  while (lookAhead->tokenType == SB_COMMA) {
-    eat(SB_COMMA);
-    if (rhsCount >= 16)
-      error(ERR_INVALID_STATEMENT, lookAhead->lineNo, lookAhead->colNo);
-    expTypes[rhsCount++] = compileExpression();
-  }
-
-  if (lhsCount != rhsCount)
-    error(ERR_INVALID_STATEMENT, lookAhead->lineNo, lookAhead->colNo);
-
-  for (i = 0; i < lhsCount; i++)
-    checkTypeEquality(varTypes[i], expTypes[i]);
-
-  genMultiST(lhsCount);
+  genST();
 }
 
 void compileCallSt(void) {
@@ -710,21 +679,7 @@ void compileCondition(void) {
 
 Type* compileExpression(void) {
   Type* type;
-
-  if (lookAhead->tokenType == TK_IDENT && strcmp(lookAhead->string, "SUM") == 0 &&
-      lookupObject("SUM") == NULL) {
-    eat(TK_IDENT);
-    type = compileExpression();
-    checkIntType(type);
-    while (lookAhead->tokenType == SB_COMMA) {
-      eat(SB_COMMA);
-      type = compileExpression();
-      checkIntType(type);
-      genAD();
-    }
-    return intType;
-  }
-
+  
   switch (lookAhead->tokenType) {
   case SB_PLUS:
     eat(SB_PLUS);
@@ -934,19 +889,6 @@ Type* compileFactor(void) {
     eat(SB_RPAR);
     break;
   default:
-    if (lookAhead->tokenType == TK_IDENT && strcmp(lookAhead->string, "SUM") == 0 &&
-        lookupObject("SUM") == NULL) {
-      eat(TK_IDENT);
-      type = compileExpression();
-      checkIntType(type);
-      while (lookAhead->tokenType == SB_COMMA) {
-        eat(SB_COMMA);
-        type = compileExpression();
-        checkIntType(type);
-        genAD();
-      }
-      return intType;
-    }
     error(ERR_INVALID_FACTOR, lookAhead->lineNo, lookAhead->colNo);
   }
   

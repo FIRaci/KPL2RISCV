@@ -1,12 +1,19 @@
-PROGRAM SWAPTEST;
-VAR X : INTEGER;
-    Y : INTEGER;
-BEGIN
-  X := 15;
-  Y := 88;
-  X, Y := Y, X;
+program SwapDemo;
+var x : integer;
+    y : integer;
 
-  CALL WRITEI(X);
-  CALL WRITELN;
-  CALL WRITEI(Y);
-END.
+procedure Swap(var a : integer; var b : integer);
+var tmp : integer;
+begin
+  tmp := a;
+  a := b;
+  b := tmp
+end;
+
+begin
+  x := READI;
+  y := READI;
+  call Swap(x, y);
+  call WRITEI(x); call WRITELN;
+  call WRITEI(y); call WRITELN
+end.

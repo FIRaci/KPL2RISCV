@@ -61,7 +61,6 @@ Instruction* genJ(CodeAddress label);
 Instruction* genFJ(CodeAddress label);
 void genHL(void);
 void genST(void);
-void genMultiST(int count);
 void genCALL(int level, CodeAddress label);
 void genEP(void);
 void genEF(void);
